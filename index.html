@@ -257,7 +257,7 @@ function renderEmployee(v) {
          '<button class="textbtn" onclick="doClock(\'clockOut\')">Clock out for the day</button></div>';
   } else if (v.open) {
     var b = v.open.breaks;
-    h += '<div class="card"><div class="status"><span class="dot on"></span>Working · ' + esc(v.open.location) + '</div>' +
+    h += '<div class="card"><div class="status"><span class="dot on"></span>Working' + (v.locations.length > 1 ? ' · ' + esc(v.open.location) : '') + '</div>' +
          '<div class="timer">' + timer(v.open.inIso, 'clock') + '</div>' +
          '<div class="muted">Clocked in at ' + esc(v.open.inLabel) + (v.open.note ? ' · ' + esc(v.open.note) : '') + '</div>' +
          (b.text ? '<div class="muted">Breaks so far: ' + esc(b.text) + '</div>' : '') +
@@ -269,9 +269,9 @@ function renderEmployee(v) {
          '<button id="act" class="big out" onclick="doClock(\'clockOut\')">Clock Out</button></div>';
   } else {
     h += '<div class="card"><div class="status"><span class="dot"></span>Not clocked in</div>' +
-         '<div class="seg">' + v.locations.map(function (l) {
+         (v.locations.length < 2 ? '<div style="height:12px"></div>' : '<div class="seg">' + v.locations.map(function (l) {
            return '<button class="' + (l === selLoc ? 'sel' : '') + '" onclick="pickLoc(\'' + esc(l) + '\')">' + (l === 'Home' ? '🏠 ' : l === 'Office' ? '🏢 ' : '') + esc(l) + '</button>';
-         }).join('') + '</div>' +
+         }).join('') + '</div>') +
          '<input id="note" placeholder="What are you working on? (optional)" maxlength="300">' +
          '<button id="act" class="big in" onclick="doClock(\'clockIn\')">Clock In</button></div>';
   }
@@ -339,7 +339,7 @@ function renderAdmin(v) {
   h += '<div class="stats">' +
        '<div class="stat"><div class="label">Hours</div><div class="v">' + hrs(v.totals.hours) + '</div><div class="s">' + v.totals.days + ' day' + (v.totals.days === 1 ? '' : 's') + ' worked</div></div>' +
        '<div class="stat"><div class="label">Gross pay</div><div class="v">' + money(v.totals.pay) + '</div><div class="s">' +
-         v.locations.map(function (l) { return esc(l) + ' ' + hrs(loc[l] || 0) + 'h'; }).join(' · ') + '</div></div></div>';
+         (Object.keys(loc).length > 1 ? Object.keys(loc).map(function (l) { return esc(l) + ' ' + hrs(loc[l]) + 'h'; }).join(' · ') : 'before deductions') + '</div></div></div>';
 
   if (v.openInPeriod && !emp.open) h += '<div class="notice warn" style="margin-top:14px">A shift in this period has no clock-out. Tap it to fix.</div>';
 
@@ -374,7 +374,7 @@ function editShift(id) {
     '<div id="formErr" class="notice err hidden"></div>' +
     '<div class="field"><label>Clock in</label><input id="fIn" type="datetime-local" value="' + esc(s ? s.inLocal : nowLocal) + '"></div>' +
     '<div class="field"><label>Clock out <span style="font-size:12px">(leave empty if still working)</span></label><input id="fOut" type="datetime-local" value="' + esc(s ? s.outLocal : '') + '"></div>' +
-    '<div class="field"><label>Location</label><select id="fLoc">' + v.locations.map(function (l) {
+    '<div class="field"><label>Location</label><select id="fLoc">' + v.locations.concat(s && v.locations.indexOf(s.location) < 0 ? [s.location] : []).map(function (l) {
       return '<option' + (s && s.location === l ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label>Unpaid break time (minutes) <span style="font-size:12px">— lunch, plus coffee over 15 min</span></label><input id="fUnpaid" type="number" inputmode="numeric" min="0" max="600" placeholder="0" value="' + (s && (s.breaks.unpaid || s.breaks.edited) ? s.breaks.unpaid : '') + '">' +
       (s && s.breaks.text ? '<div class="muted" style="margin-top:4px">Breaks taken: ' + esc(s.breaks.text) + '</div>' : '') + '</div>' +
