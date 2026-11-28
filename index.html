@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Work Hours</title>
+<meta name="description" content="MS Insurance work hours: clock in, clock out and pay-period totals.">
+<meta name="theme-color" content="#1f4e79">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Work Hours">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #ffffff; --text: #17202b; --muted: #637083; --line: #e3e7ee;
+    --brand: #1f4e79; --brand-soft: #e8f0fe; --go: #138a4b; --go-soft: #e3f5ea;
+    --stop: #c2352b; --stop-soft: #fbe9e7; --warn: #a15c00; --warn-soft: #fff3df;
+    --radius: 14px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 2px 8px rgba(16,24,40,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10151c; --card: #1a212b; --text: #e8edf3; --muted: #9aa6b5; --line: #2a3340;
+      --brand: #7fb0e6; --brand-soft: #1e2d40; --go: #4cc47f; --go-soft: #173226;
+      --stop: #f07068; --stop-soft: #3a1f1d; --warn: #f0b35a; --warn-soft: #3a2c16;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 16px; gap: 12px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 14px; }
+  .link { background: none; border: 0; color: var(--brand); font: inherit; font-size: 14px; padding: 6px; cursor: pointer; flex: none; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px; }
+  .label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .status { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--go); box-shadow: 0 0 0 4px var(--go-soft); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 7px var(--go-soft); } }
+  .timer { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 8px 0 2px; letter-spacing: .01em; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .seg { display: flex; gap: 8px; margin: 12px 0; }
+  .seg button { flex: 1; padding: 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  .seg button.sel { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+  input, select { width: 100%; font: inherit; color: var(--text); background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; }
+  input:focus, select:focus { outline: none; border-color: var(--brand); }
+  .big { width: 100%; padding: 18px; margin-top: 12px; border: 0; border-radius: 14px; font: inherit; font-size: 19px; font-weight: 700; color: #fff; cursor: pointer; }
+  .big.in { background: var(--go); }
+  .big.out { background: var(--stop); }
+  .big.brand { background: #1f4e79; }
+  .big:disabled { opacity: .55; cursor: default; }
+  .btn { padding: 11px 14px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: #1f4e79; border-color: #1f4e79; color: #fff; }
+  .btn.danger { color: var(--stop); border-color: var(--stop-soft); }
+  .btn:disabled { opacity: .55; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
+  .stat .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .s { font-size: 14px; color: var(--muted); }
+  .list { margin: 0; padding: 0; list-style: none; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row .l { min-width: 0; }
+  .row .t { font-weight: 600; }
+  .row .n { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+  .row .r { text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--brand-soft); color: var(--brand); margin-left: 4px; font-weight: 600; vertical-align: 1px; }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.live { background: var(--go-soft); color: var(--go); }
+  .tag.brk { background: var(--warn-soft); color: var(--warn); }
+  .dot.brk { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-soft); }
+  .breaks { display: flex; gap: 8px; margin-top: 12px; }
+  .breaks button { flex: 1; padding: 12px 8px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; line-height: 1.25; }
+  .breaks button small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+  .breaks button:disabled { opacity: .45; cursor: default; }
+  .textbtn { display: block; width: 100%; margin-top: 10px; background: none; border: 0; color: var(--stop); font: inherit; font-weight: 600; padding: 10px; cursor: pointer; }
+  .who { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .who:first-of-type { border-top: 0; padding-top: 4px; }
+  .who .name { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .tabs { display: flex; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin: 4px 0 12px; }
+  .tabs button { flex: 1; border: 0; background: none; padding: 10px; border-radius: 9px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .tabs button.sel { background: var(--brand-soft); color: var(--brand); }
+  .periodnav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+  .periodnav div { text-align: center; min-width: 0; }
+  .periodnav h2 { font-size: 17px; margin: 0; }
+  .periodnav button { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 20px; cursor: pointer; }
+  .actions { display: flex; gap: 10px; margin: 14px 0; }
+  .actions .btn { flex: 1; }
+  .notice { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 15px; }
+  .notice.err { background: var(--stop-soft); color: var(--stop); }
+  .notice.ok { background: var(--go-soft); color: var(--go); }
+  .notice.warn { background: var(--warn-soft); color: var(--warn); }
+  .login { max-width: 340px; margin: 10vh auto 0; text-align: center; }
+  .login img { width: 84px; height: 84px; border-radius: 20px; box-shadow: var(--shadow); }
+  .login h1 { font-size: 24px; margin: 14px 0 4px; }
+  .pin { text-align: center; font-size: 28px; letter-spacing: .5em; padding: 14px; margin: 20px 0 10px; }
+  .check { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 14px; margin: 6px 0 4px; }
+  .check input { width: auto; }
+  .hidden { display: none !important; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet .panel { background: var(--card); width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
+  @media (min-width: 600px) { .sheet { align-items: center; } .sheet .panel { border-radius: 18px; } }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+  .spinner { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: spin 1s linear infinite; margin: 30vh auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loading" class="spinner hidden"></div>
+
+  <!-- PIN screen -->
+  <div id="login" class="login hidden">
+    <img id="logo" src="icon-192.png" alt="" onerror="this.style.display='none'">
+    <h1>Work Hours</h1>
+    <div class="muted">MS Insurance · Enter your PIN</div>
+    <input id="pin" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="PIN">
+    <label class="check"><input id="remember" type="checkbox" checked> Remember me on this phone</label>
+    <div id="loginErr" class="notice err hidden" style="margin-top:12px"></div>
+    <button id="loginBtn" class="big brand">Continue</button>
+  </div>
+
+  <div id="app" class="hidden"></div>
+</div>
+
+<div id="sheet" class="sheet hidden"><div class="panel" id="sheetPanel"></div></div>
+
+<script>
+// The Google Apps Script backend (same link as the first version of the app).
+var API_URL = 'https://script.google.com/macros/s/AKfycbwYJG-hMWCQlz5V4R58DQ-ftlG-cy2LUJoB590fl1TfoRNtS-EtNXYlT-wWvpOom7bAUQ/exec';
+var TZ = 'America/Regina';
+
+var PIN = null, VIEW = null, tick = null, skew = 0, selLoc = null, busy = false, msg = null;
+var adminEmp = null, adminRef = null;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function money(n) { return '$' + Number(n || 0).toFixed(2); }
+function hrs(n) { return Number(n || 0).toFixed(2); }
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function show(id) { ['loading', 'login', 'app'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+
+// Inside Google (old link) use google.script.run; on the phone app use a plain web request.
+function call(action, data) {
+  data = data || {};
+  if (window.google && google.script && google.script.run) {
+    return new Promise(function (resolve, reject) {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) {
+        reject(new Error((e && e.message) || String(e)));
+      }).api(PIN, action, data);
+    });
+  }
+  return fetch(API_URL, {
+    method: 'POST', redirect: 'follow', credentials: 'omit',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ pin: PIN, action: action, data: data })
+  }).then(function (r) {
+    if (!r.ok) throw new Error('Could not reach the server (' + r.status + '). Check your internet and try again.');
+    return r.json();
+  }, function () {
+    throw new Error('No internet connection. Please try again.');
+  }).then(function (res) {
+    if (res.error) throw new Error(res.error);
+    return res.result;
+  });
+}
+
+// ---------- Login ----------
+function login(pin, silent) {
+  PIN = pin;
+  show('loading');
+  call('status', {}).then(function (v) {
+    if ($('remember').checked || silent) store('pin', pin);
+    render(v);
+  }).catch(function (e) {
+    if (/Wrong PIN|Too many/.test(e.message)) store('pin', null);
+    show('login');
+    $('loginErr').textContent = e.message;
+    $('loginErr').classList.toggle('hidden', silent && /Wrong PIN/.test(e.message));
+    $('pin').value = '';
+  });
+}
+$('loginBtn').onclick = function () { var p = $('pin').value.trim(); if (p) login(p, false); };
+$('pin').onkeydown = function (e) { if (e.key === 'Enter') $('loginBtn').onclick(); };
+function logout() { store('pin', null); PIN = null; VIEW = null; adminEmp = adminRef = null; clearInterval(tick); $('pin').value = ''; $('loginErr').classList.add('hidden'); show('login'); }
+
+// ---------- Rendering ----------
+function render(v) {
+  VIEW = v;
+  skew = new Date(v.serverNow).getTime() - Date.now();
+  show('app');
+  clearInterval(tick);
+  if (v.role === 'admin') { adminEmp = v.emp; adminRef = v.period.start; renderAdmin(v); } else renderEmployee(v);
+  if (document.querySelector('[data-since]')) { tick = setInterval(updateTimers, 1000); updateTimers(); }
+}
+
+function elapsed(iso) {
+  var ms = Math.max(0, Date.now() + skew - new Date(iso).getTime());
+  var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  return { clock: h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0'), short: h + 'h ' + m + 'm' };
+}
+function updateTimers() {
+  document.querySelectorAll('[data-since]').forEach(function (el) {
+    var e = elapsed(el.getAttribute('data-since'));
+    el.textContent = el.getAttribute('data-fmt') === 'short' ? e.short : e.clock;
+  });
+}
+function timer(iso, fmt) { return '<span data-since="' + esc(iso) + '" data-fmt="' + fmt + '"></span>'; }
+
+function notice() {
+  if (!msg) return '';
+  var m = msg; msg = null;
+  return '<div class="notice ' + m.type + '">' + esc(m.text) + '</div>';
+}
+
+function shiftRow(s, editable) {
+  var tags = '';
+  if (!s.outLabel) tags += '<span class="tag live">working</span>';
+  if (/edited|added/.test(s.flags)) tags += '<span class="tag">' + (/added/.test(s.flags) ? 'added' : 'edited') + '</span>';
+  if (/long-shift/.test(s.flags) && !s.outLabel) tags += '<span class="tag warn">check</span>';
+  if (s.breaks && s.breaks.onBreak) tags += '<span class="tag brk">on break</span>';
+  var right = s.outLabel ? '<div class="t">' + hrs(s.hours) + ' h</div><div class="n">' + money(s.pay) + '</div>'
+                         : '<div class="t">' + timer(s.inIso, 'short') + '</div><div class="n">so far</div>';
+  return '<li class="row"' + (editable ? ' style="cursor:pointer" onclick="editShift(\'' + s.id + '\')"' : '') + '>' +
+    '<div class="l"><div class="t">' + esc(s.day) + tags + '</div>' +
+    '<div class="n">' + esc(s.inLabel) + ' – ' + (s.outLabel ? esc(s.outLabel) : 'now') + ' · ' + esc(s.location) + '</div>' +
+    (s.breaks && s.breaks.text ? '<div class="n">Breaks: ' + esc(s.breaks.text) + '</div>' : '') +
+    (s.note ? '<div class="n">' + esc(s.note) + '</div>' : '') + '</div>' +
+    '<div class="r">' + right + (editable ? '<div class="n" style="color:var(--brand)">Edit</div>' : '') + '</div></li>';
+}
+
+function todayLabel() {
+  return new Date(Date.now() + skew).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', timeZone: TZ });
+}
+
+function renderEmployee(v) {
+  if (!selLoc || v.locations.indexOf(selLoc) < 0) selLoc = load('loc') || v.locations[0];
+  var h = '<header><div><h1>Hi ' + esc(v.name) + '</h1><div class="sub">' + esc(todayLabel()) + '</div></div>' +
+          '<button class="link" onclick="logout()">Log out</button></header>' + notice();
+
+  if (v.open && v.open.breaks.onBreak) {
+    var ob = v.open.breaks.onBreak;
+    var limit = ob.type === 'coffee' ? '15 min paid' : '30 min, unpaid';
+    h += '<div class="card"><div class="status"><span class="dot brk"></span>On ' + esc(ob.label.toLowerCase()) + '</div>' +
+         '<div class="timer">' + timer(ob.startIso, 'clock') + '</div>' +
+         '<div class="muted">Started ' + new Date(ob.startIso).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit', timeZone: TZ }) + ' · ' + limit + '</div>' +
+         '<button id="act" class="big brand" onclick="doClock(\'endBreak\')">End break</button>' +
+         '<input id="note" type="hidden" value="">' +
+         '<button class="textbtn" onclick="doClock(\'clockOut\')">Clock out for the day</button></div>';
+  } else if (v.open) {
+    var b = v.open.breaks;
+    h += '<div class="card"><div class="status"><span class="dot on"></span>Working · ' + esc(v.open.location) + '</div>' +
+         '<div class="timer">' + timer(v.open.inIso, 'clock') + '</div>' +
+         '<div class="muted">Clocked in at ' + esc(v.open.inLabel) + (v.open.note ? ' · ' + esc(v.open.note) : '') + '</div>' +
+         (b.text ? '<div class="muted">Breaks so far: ' + esc(b.text) + '</div>' : '') +
+         '<div class="breaks">' +
+           '<button onclick="doClock(\'startBreak\', \'coffee\')"' + (b.coffee >= b.coffeeMax ? ' disabled' : '') + '>☕ Coffee break<small>' + (b.coffeeMax - b.coffee) + ' of ' + b.coffeeMax + ' left · 15 min paid</small></button>' +
+           '<button onclick="doClock(\'startBreak\', \'lunch\')"' + (b.lunch >= b.lunchMax ? ' disabled' : '') + '>🍽 Lunch break<small>' + (b.lunch >= b.lunchMax ? 'taken' : '30 min · unpaid') + '</small></button>' +
+         '</div>' +
+         '<div style="margin-top:12px"><input id="note" placeholder="Anything to add? (optional)" maxlength="300"></div>' +
+         '<button id="act" class="big out" onclick="doClock(\'clockOut\')">Clock Out</button></div>';
+  } else {
+    h += '<div class="card"><div class="status"><span class="dot"></span>Not clocked in</div>' +
+         '<div class="seg">' + v.locations.map(function (l) {
+           return '<button class="' + (l === selLoc ? 'sel' : '') + '" onclick="pickLoc(\'' + esc(l) + '\')">' + (l === 'Home' ? '🏠 ' : l === 'Office' ? '🏢 ' : '') + esc(l) + '</button>';
+         }).join('') + '</div>' +
+         '<input id="note" placeholder="What are you working on? (optional)" maxlength="300">' +
+         '<button id="act" class="big in" onclick="doClock(\'clockIn\')">Clock In</button></div>';
+  }
+
+  h += '<div class="stats">' +
+       '<div class="stat"><div class="label">This week</div><div class="v">' + hrs(v.week.hours) + ' h</div><div class="s">' + money(v.week.pay) + '</div></div>' +
+       '<div class="stat"><div class="label">' + esc(v.period.title) + '</div><div class="v">' + hrs(v.periodTotals.hours) + ' h</div><div class="s">' + money(v.periodTotals.pay) + '</div></div></div>' +
+       '<div class="muted" style="text-align:center;margin-top:8px">Pay period: ' + esc(v.period.label) + '</div>';
+
+  h += '<div class="card" style="margin-top:14px"><div class="label">Recent shifts</div>' +
+       (v.recent.length ? '<ul class="list">' + v.recent.map(function (s) { return shiftRow(s, false); }).join('') + '</ul>'
+                        : '<div class="muted">No shifts yet.</div>') + '</div>';
+  $('app').innerHTML = h;
+}
+
+function pickLoc(l) { selLoc = l; store('loc', l); renderEmployee(VIEW); }
+
+function doClock(action, type) {
+  if (busy) return;
+  busy = true;
+  document.querySelectorAll('#app button').forEach(function (b) { b.disabled = true; });
+  var btn = $('act'); if (btn) btn.textContent = 'Saving…';
+  var texts = { clockIn: 'Clocked in. Have a good shift!', clockOut: 'Clocked out. Thanks!', endBreak: 'Welcome back! Break ended.',
+                startBreak: type === 'lunch' ? 'Enjoy your lunch! Tap “End break” when you are back.' : 'Enjoy your coffee! Tap “End break” when you are back.' };
+  call(action, { location: selLoc, note: $('note') ? $('note').value : '', type: type }).then(function (v) {
+    busy = false;
+    msg = { type: 'ok', text: texts[action] };
+    render(v);
+  }).catch(function (e) {
+    busy = false;
+    msg = { type: 'err', text: e.message };
+    refresh(true);
+  });
+}
+
+function renderAdmin(v) {
+  var h = '<header><div><h1>Team hours</h1><div class="sub">Owner dashboard · ' + esc(todayLabel()) + '</div></div>' +
+          '<button class="link" onclick="logout()">Log out</button></header>' + notice();
+
+  h += '<div class="card"><div class="label">Right now</div>' + v.employees.map(function (e) {
+    var right, detail;
+    if (e.open) {
+      right = '<div class="t" style="font-weight:700">' + timer(e.open.inIso, 'short') + '</div>';
+      detail = 'Since ' + esc(e.open.inLabel) + ' (' + esc(e.open.day) + ') · ' + esc(e.open.location) + (e.open.note ? ' · ' + esc(e.open.note) : '') +
+               (e.open.breaks.text ? '<br>Breaks: ' + esc(e.open.breaks.text) : '');
+    } else {
+      right = '';
+      detail = e.last ? 'Last: ' + esc(e.last.day) + ', ' + esc(e.last.inLabel) + ' – ' + esc(e.last.outLabel) : 'No shifts yet';
+    }
+    return '<div class="who"><div style="min-width:0"><div class="name"><span class="dot' + (e.open ? ' on' : '') + '"></span>' + esc(e.name) +
+           (e.open ? (e.open.breaks.onBreak ? ' <span class="tag brk">' + esc(e.open.breaks.onBreak.label.toLowerCase()) + '</span>' : ' <span class="tag live">working</span>') : '') + '</div><div class="muted">' + detail + '</div>' +
+           '<div class="muted">' + esc(e.current.label) + ': ' + hrs(e.current.totals.hours) + ' h · ' + money(e.current.totals.pay) + '</div></div>' + right + '</div>';
+  }).join('') + '</div>';
+
+  var emp = v.employees.filter(function (e) { return e.id === v.emp; })[0];
+  h += '<div class="tabs">' + v.employees.map(function (e) {
+    return '<button class="' + (e.id === v.emp ? 'sel' : '') + '" onclick="pickEmp(\'' + e.id + '\')">' + esc(e.name) + '</button>';
+  }).join('') + '</div>';
+
+  h += '<div class="periodnav"><button onclick="movePeriod(\'' + v.period.prevRef + '\')" aria-label="Previous pay period">‹</button>' +
+       '<div><h2>' + esc(v.period.label) + '</h2><div class="muted">' + (emp.pay === 'biweekly' ? 'Bi-weekly' : 'Monthly') + ' · $' + Number(emp.rate).toFixed(2) + '/hr' + (v.isCurrent ? ' · current' : '') + '</div></div>' +
+       '<button onclick="movePeriod(\'' + v.period.nextRef + '\')" aria-label="Next pay period">›</button></div>';
+
+  var loc = v.totals.byLocation || {};
+  h += '<div class="stats">' +
+       '<div class="stat"><div class="label">Hours</div><div class="v">' + hrs(v.totals.hours) + '</div><div class="s">' + v.totals.days + ' day' + (v.totals.days === 1 ? '' : 's') + ' worked</div></div>' +
+       '<div class="stat"><div class="label">Gross pay</div><div class="v">' + money(v.totals.pay) + '</div><div class="s">' +
+         v.locations.map(function (l) { return esc(l) + ' ' + hrs(loc[l] || 0) + 'h'; }).join(' · ') + '</div></div></div>';
+
+  if (v.openInPeriod && !emp.open) h += '<div class="notice warn" style="margin-top:14px">A shift in this period has no clock-out. Tap it to fix.</div>';
+
+  h += '<div class="actions"><button class="btn" onclick="editShift(null)">+ Add shift</button>' +
+       '<button id="rep" class="btn primary" onclick="sendReport()">Email me this report</button></div>';
+
+  h += '<div class="card"><div class="label">' + esc(emp.name) + '\'s shifts · tap to edit</div>' +
+       (v.shifts.length ? '<ul class="list">' + v.shifts.slice().reverse().map(function (s) { return shiftRow(s, true); }).join('') + '</ul>'
+                        : '<div class="muted">No shifts in this pay period.</div>') + '</div>';
+  $('app').innerHTML = h;
+}
+
+function adminLoad(emp, ref) {
+  show('loading');
+  call('status', { emp: emp, ref: ref }).then(render).catch(function (e) { msg = { type: 'err', text: e.message }; render(VIEW); });
+}
+function pickEmp(id) { adminLoad(id, null); }
+function movePeriod(ref) { adminLoad(adminEmp, ref); }
+
+function sendReport() {
+  var b = $('rep'); b.disabled = true; b.textContent = 'Sending…';
+  call('sendReport', { emp: adminEmp, ref: adminRef }).then(function (v) { msg = { type: 'ok', text: v.message }; render(v); })
+    .catch(function (e) { msg = { type: 'err', text: e.message }; render(VIEW); });
+}
+
+function editShift(id) {
+  var v = VIEW, s = id ? v.shifts.filter(function (x) { return x.id === id; })[0] : null;
+  var emp = v.employees.filter(function (e) { return e.id === v.emp; })[0];
+  var nowLocal = new Date(Date.now() + skew).toLocaleString('sv-SE', { timeZone: TZ }).slice(0, 16).replace(' ', 'T');
+  $('sheetPanel').innerHTML =
+    '<h2 style="margin:0 0 14px;font-size:19px">' + (s ? 'Edit ' : 'Add ') + esc(emp.name) + '\'s shift</h2>' +
+    '<div id="formErr" class="notice err hidden"></div>' +
+    '<div class="field"><label>Clock in</label><input id="fIn" type="datetime-local" value="' + esc(s ? s.inLocal : nowLocal) + '"></div>' +
+    '<div class="field"><label>Clock out <span style="font-size:12px">(leave empty if still working)</span></label><input id="fOut" type="datetime-local" value="' + esc(s ? s.outLocal : '') + '"></div>' +
+    '<div class="field"><label>Location</label><select id="fLoc">' + v.locations.map(function (l) {
+      return '<option' + (s && s.location === l ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="field"><label>Unpaid break time (minutes) <span style="font-size:12px">— lunch, plus coffee over 15 min</span></label><input id="fUnpaid" type="number" inputmode="numeric" min="0" max="600" placeholder="0" value="' + (s && (s.breaks.unpaid || s.breaks.edited) ? s.breaks.unpaid : '') + '">' +
+      (s && s.breaks.text ? '<div class="muted" style="margin-top:4px">Breaks taken: ' + esc(s.breaks.text) + '</div>' : '') + '</div>' +
+    '<div class="field"><label>Note</label><input id="fNote" maxlength="300" value="' + esc(s ? s.note : '') + '"></div>' +
+    '<div class="actions"><button class="btn" onclick="closeSheet()">Cancel</button><button id="fSave" class="btn primary" onclick="saveShift(\'' + (id || '') + '\')">Save</button></div>' +
+    (s ? '<button class="btn danger" style="width:100%" onclick="deleteShift(\'' + id + '\')">Delete this shift</button>' : '') +
+    '<div class="muted" style="margin-top:12px">Every change is recorded in the Change Log tab of your Google Sheet.</div>';
+  $('sheet').classList.remove('hidden');
+}
+function closeSheet() { $('sheet').classList.add('hidden'); }
+$('sheet').onclick = function (e) { if (e.target === $('sheet')) closeSheet(); };
+
+function formError(e) { var el = $('formErr'); el.textContent = e.message; el.classList.remove('hidden'); $('fSave').disabled = false; }
+function saveShift(id) {
+  $('fSave').disabled = true;
+  call('saveShift', { id: id || null, emp: adminEmp, ref: adminRef, inAt: $('fIn').value, outAt: $('fOut').value, location: $('fLoc').value, note: $('fNote').value, unpaid: $('fUnpaid').value })
+    .then(function (v) { closeSheet(); msg = { type: 'ok', text: 'Shift saved.' }; render(v); }).catch(formError);
+}
+function deleteShift(id) {
+  if (!confirm('Delete this shift? This cannot be undone (it stays in the Change Log).')) return;
+  call('deleteShift', { id: id, emp: adminEmp, ref: adminRef })
+    .then(function (v) { closeSheet(); msg = { type: 'ok', text: 'Shift deleted.' }; render(v); }).catch(formError);
+}
+
+function refresh(force) {
+  if (!PIN || (busy && !force) || !$('sheet').classList.contains('hidden')) return;
+  call('status', VIEW && VIEW.role === 'admin' ? { emp: adminEmp, ref: adminRef } : {}).then(render).catch(function () { if (VIEW) render(VIEW); });
+}
+
+// Refresh the owner dashboard every minute, and any screen when the app is reopened.
+setInterval(function () { if (!document.hidden && VIEW && VIEW.role === 'admin') refresh(); }, 60000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/script\.google|googleusercontent/.test(location.host)) {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+
+// Start
+var saved = load('pin');
+if (saved) login(saved, true); else show('login');
+</script>
+</body>
+</html>
