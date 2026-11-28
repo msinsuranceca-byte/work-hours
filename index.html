@@ -234,7 +234,7 @@ function notice() {
 function shiftRow(s, editable) {
   var tags = '';
   if (!s.outLabel) tags += '<span class="tag live">working</span>';
-  if (/edited|added/.test(s.flags)) tags += '<span class="tag">' + (/added/.test(s.flags) ? 'added' : 'edited') + '</span>';
+  if (/edited|added/.test(s.flags)) tags += '<span class="tag">' + (/by request/.test(s.flags) ? 'by request' : /added/.test(s.flags) ? 'added' : 'edited') + '</span>';
   if (/long-shift/.test(s.flags) && !s.outLabel) tags += '<span class="tag warn">check</span>';
   if (s.breaks && s.breaks.onBreak) tags += '<span class="tag brk">on break</span>';
   var right = s.outLabel ? '<div class="t">' + hrs(s.hours) + ' h</div><div class="n">' + money(s.pay) + '</div>'
@@ -293,6 +293,8 @@ function renderEmployee(v) {
          '<button id="act" class="big in" onclick="doClock(\'clockIn\')">Clock In</button></div>';
   }
 
+  h += '<button class="textbtn" style="color:var(--brand);margin:-4px 0 10px" onclick="missedShiftForm()">Forgot to clock in? Request a missed shift</button>';
+
   h += '<div class="stats">' +
        '<div class="stat"><div class="label">This week</div><div class="v">' + hrs(v.week.hours) + ' h</div><div class="s">' + money(v.week.pay) + '</div></div>' +
        '<div class="stat"><div class="label">' + esc(v.period.title) + '</div><div class="v">' + hrs(v.periodTotals.hours) + ' h</div><div class="s">' + money(v.periodTotals.pay) + '</div></div></div>' +
@@ -301,7 +303,52 @@ function renderEmployee(v) {
   h += '<div class="card" style="margin-top:14px"><div class="label">Recent shifts</div>' +
        (v.recent.length ? '<ul class="list">' + v.recent.map(function (s) { return shiftRow(s, false); }).join('') + '</ul>'
                         : '<div class="muted">No shifts yet.</div>') + '</div>';
+  if (v.shiftRequests && v.shiftRequests.length) {
+    h += '<div class="card"><div class="label">My missed-shift requests</div><ul class="list">' +
+         v.shiftRequests.map(function (r) { return reqRow(r, 'employee'); }).join('') + '</ul></div>';
+  }
   $('app').innerHTML = h;
+}
+
+// ---------- Missed-shift requests ----------
+function reqRow(r, mode) {
+  var actions = '';
+  if (r.status === 'Pending' && mode === 'employee') actions = '<div class="mini"><button class="btn danger" onclick="cancelShiftRequest(\'' + r.id + '\')">Cancel request</button></div>';
+  if (r.status === 'Pending' && mode === 'admin') actions = '<div class="mini"><button class="btn primary" onclick="decideShiftRequest(\'' + r.id + '\',\'Approved\')">Approve &amp; add shift</button><button class="btn danger" onclick="decideShiftRequest(\'' + r.id + '\',\'Declined\')">Decline</button></div>';
+  return '<li class="row"><div class="l" style="flex:1"><div class="t">' + (mode === 'admin' ? esc(r.name) + ' · ' : '') + esc(r.day) +
+    ' <span class="tag ' + (LEAVE_TAG[r.status] || 'off') + '">' + esc(r.status.toLowerCase()) + '</span></div>' +
+    '<div class="n">' + esc(r.inLabel) + ' – ' + esc(r.outLabel) + ' · ' + hrs(r.hours) + ' h' + (r.unpaid ? ' (' + r.unpaid + ' min unpaid break)' : '') + '</div>' +
+    '<div class="n">“' + esc(r.note) + '” · asked ' + esc(r.requested) + '</div>' + actions + '</div></li>';
+}
+
+function missedShiftForm() {
+  var today = new Date(Date.now() + skew).toLocaleString('sv-SE', { timeZone: TZ }).slice(0, 10);
+  $('sheetPanel').innerHTML =
+    '<h2 style="margin:0 0 6px;font-size:19px">Request a missed shift</h2>' +
+    '<div class="muted" style="margin-bottom:12px">For a shift you worked but forgot to clock. Your manager will approve it.</div>' +
+    '<div id="formErr" class="notice err hidden"></div>' +
+    '<div class="field"><label>Started</label><input id="rIn" type="datetime-local" value="' + today + 'T09:00"></div>' +
+    '<div class="field"><label>Finished</label><input id="rOut" type="datetime-local" value="' + today + 'T13:00"></div>' +
+    '<div class="field"><label>Unpaid lunch break (minutes)</label><input id="rUnpaid" type="number" inputmode="numeric" min="0" placeholder="0"></div>' +
+    '<div class="field"><label>Reason</label><input id="rNote" maxlength="300" placeholder="e.g. forgot to clock in, phone was dead"></div>' +
+    '<div class="actions"><button class="btn" onclick="closeSheet()">Cancel</button><button id="fSave" class="btn primary" onclick="sendShiftRequest()">Send request</button></div>';
+  $('sheet').classList.remove('hidden');
+}
+function sendShiftRequest() {
+  $('fSave').disabled = true;
+  call('requestShift', { inAt: $('rIn').value, outAt: $('rOut').value, unpaid: $('rUnpaid').value, note: $('rNote').value })
+    .then(function (v) { closeSheet(); msg = { type: 'ok', text: 'Request sent. It will be added once approved.' }; render(v); })
+    .catch(formError);
+}
+function cancelShiftRequest(id) {
+  call('cancelShiftRequest', { id: id }).then(function (v) { msg = { type: 'ok', text: 'Request cancelled.' }; render(v); })
+    .catch(function (e) { msg = { type: 'err', text: e.message }; render(VIEW); });
+}
+function decideShiftRequest(id, status) {
+  document.querySelectorAll('#app .mini .btn').forEach(function (b) { b.disabled = true; });
+  call('decideShiftRequest', { id: id, status: status, emp: adminEmp, ref: adminRef })
+    .then(function (v) { msg = { type: 'ok', text: status === 'Approved' ? 'Approved – the shift was added.' : 'Request declined.' }; render(v); })
+    .catch(function (e) { msg = { type: 'err', text: e.message }; render(VIEW); });
 }
 
 function pickEmpTab(t) { empTab = t; render(VIEW); }
@@ -455,6 +502,10 @@ function renderAdmin(v) {
            '<div class="muted">' + esc(e.current.label) + ': ' + hrs(e.current.totals.hours) + ' h · ' + money(e.current.totals.pay) + '</div></div>' + right + '</div>';
   }).join('') + '</div>';
 
+  if (v.pendingShiftRequests.length) {
+    h += '<div class="card"><div class="label">Missed-shift requests waiting (' + v.pendingShiftRequests.length + ')</div><ul class="list">' +
+         v.pendingShiftRequests.map(function (r) { return reqRow(r, 'admin'); }).join('') + '</ul></div>';
+  }
   if (v.pendingLeave.length) {
     h += '<div class="card"><div class="label">Leave requests waiting (' + v.pendingLeave.length + ')</div><ul class="list">' +
          v.pendingLeave.map(function (l) {
